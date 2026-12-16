@@ -1,0 +1,17 @@
+services:
+  extractor:
+    build:
+      context: ./services/extractor
+    environment:
+      BRONZE_ROOT: /data/bronze
+      SEC_USER_AGENT: ${SEC_USER_AGENT:-}
+      HTTP_CONNECT_TIMEOUT: ${HTTP_CONNECT_TIMEOUT:-10}
+      HTTP_READ_TIMEOUT: ${HTTP_READ_TIMEOUT:-60}
+      HTTP_MAX_RETRIES: ${HTTP_MAX_RETRIES:-3}
+      HTTP_BACKOFF_SECONDS: ${HTTP_BACKOFF_SECONDS:-1}
+      HTTP_MAX_RETRY_DELAY: ${HTTP_MAX_RETRY_DELAY:-120}
+      MAX_DOWNLOAD_BYTES: ${MAX_DOWNLOAD_BYTES:-268435456}
+    volumes:
+      - ./data/bronze:/data/bronze
+    init: true
+    restart: "no"

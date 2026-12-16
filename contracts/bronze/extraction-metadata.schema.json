@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nvidia:bronze:metadata:1.0",
+  "type": "object",
+  "required": [
+    "batch_id",
+    "source",
+    "symbol",
+    "source_format",
+    "source_url",
+    "extracted_at",
+    "file_path",
+    "sha256",
+    "extractor_version",
+    "status",
+    "schema_version",
+    "http_status",
+    "file_size_bytes",
+    "record_count",
+    "extraction_duration_ms",
+    "source_date_min",
+    "source_date_max"
+  ],
+  "properties": {
+    "batch_id": {
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "huggingface",
+        "sec",
+        "nvidia"
+      ]
+    },
+    "symbol": {
+      "const": "NVDA"
+    },
+    "source_format": {
+      "enum": [
+        "parquet",
+        "json",
+        "xml"
+      ]
+    },
+    "source_url": {
+      "type": "string"
+    },
+    "extracted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "file_path": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "extractor_version": {
+      "type": "string"
+    },
+    "status": {
+      "const": "COMPLETED"
+    },
+    "schema_version": {
+      "const": "1.0"
+    },
+    "http_status": {
+      "type": "integer",
+      "minimum": 200,
+      "maximum": 299
+    },
+    "file_size_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "record_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "extraction_duration_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "source_date_min": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source_date_max": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "validation": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}
