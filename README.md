@@ -4,9 +4,9 @@ The long-term research objective is next-trading-session NVIDIA stock direction 
 
 ## Current scope
 
-The Product Owner has approved the implemented one-shot Python Bronze extractor. The future MVP has four containers: extractor, transformer, MongoDB and Streamlit dashboard. Transformer, MongoDB and dashboard are not implemented yet. FinBERT, sentiment API, ML service, training, predictions, model registry and scheduling are deferred. Apache Airflow is excluded.
+The Product Owner has approved the implemented one-shot Python Bronze extractor. The future MVP has four containers: extractor, transformer, MongoDB and Streamlit dashboard. MongoDB infrastructure, Silver and Gold are approved; three operational Docker services provide the manual pipeline. Dashboard remains deferred. FinBERT, sentiment API, ML service, training, predictions, model registry and scheduling are deferred. Apache Airflow is excluded.
 
-Bronze implementation and real-source validation are complete and approved. The closure checkpoint establishes a local Git baseline after documentation, hygiene and regression checks. MongoDB, transformer, Silver/Gold, dashboard and scheduling still require separate authorization; no remote push is authorized. See [project status](docs/project-status.md).
+Bronze implementation and real-source validation are complete and approved at baseline `77e3fee6cf2ede2ec7fd5eb5b07b61366ec1b4d6`. The Product Owner authorized MongoDB storage infrastructure and database tests. The Product Owner approved the completed manual pipeline and authorized a local repository baseline. Dashboard and scheduling remain deferred. No remote push or new branch is authorized. See [project status](docs/project-status.md).
 
 ## Sources
 
@@ -24,7 +24,7 @@ The extractor stores original bytes under `./data/bronze`, bind-mounted at `/dat
 
 Identical valid bytes reuse the existing snapshot and sidecar with an `UNCHANGED` result in a new manifest. No business record deduplication occurs here. Failed sources do not prevent others running. A process lock rejects overlapping runs against the same root. Interrupted runs can leave unreferenced files; consumers ignore anything not referenced by a final manifest. No automatic retention or deletion.
 
-Future transformer: read Bronze and manifests read-only, write normalized MongoDB Silver, then integrate/aggregate Gold. Future dashboard: read Gold and operational metadata. See [contract 1.0](contracts/bronze/README.md), [metadata schema](contracts/bronze/extraction-metadata.schema.json), and [manifest schema](contracts/bronze/batch-manifest.schema.json).
+Transformer: read Bronze and manifests read-only and write normalized MongoDB Silver. The Gold stage reads validated Silver and publishes generation-scoped descriptive analytics. Future dashboard: read Gold and operational metadata. See [contract 1.0](contracts/bronze/README.md), [metadata schema](contracts/bronze/extraction-metadata.schema.json), and [manifest schema](contracts/bronze/batch-manifest.schema.json).
 
 ## Manual Docker execution
 
@@ -67,8 +67,85 @@ services/extractor/           implementation, Dockerfile, uv.lock, unit tests
 tests/integration/            independent acceptance tests
 tests/e2e/                    opt-in Docker persistence checks
 data/bronze/                 ignored host raw snapshots, sidecars and manifests
-docker-compose.yml           extractor only
+services/mongodb/            BSON schemas, indexes, roles and reconciliation
+contracts/mongodb/           physical database contract 1.2
+services/transformer/         one-shot Silver and Gold processing
+contracts/transformation/     snapshot, correction and recovery contract
+docker-compose.yml           extractor, MongoDB and transformer
 .env.example                 safe configuration template
 ```
 
-Main owns architecture/contracts/root Compose/environment/docs/integration. Native extractor owns its service and unit tests; native QA owns integration/e2e tests and independent review. Other services require future authorization. All seven custom agents were natively validated in Phase 1/1.5. See [AGENTS.md](AGENTS.md), [decisions](docs/decisions.md) and [open questions](docs/open-questions.md).
+Main owns architecture/contracts/root Compose/environment/docs/integration. Native extractor owns its service and unit tests; native QA owns integration/e2e tests and independent review. Dashboard implementation requires future authorization. All seven custom agents were natively validated in Phase 1/1.5. See [AGENTS.md](AGENTS.md), [decisions](docs/decisions.md) and [open questions](docs/open-questions.md).
+
+## MongoDB infrastructure
+
+Official `mongo:8.0.40-noble`, native ARM64 on the validated host, authenticated standalone database `nvidia_analytics`. Data persists in the Compose-scoped `mongodb_data` named volume. Host access is `127.0.0.1:${MONGODB_PORT:-27017}`; internal access is `mongodb:27017`. The extractor has no MongoDB dependency, and starting MongoDB does not run extraction.
+
+Supply the six MongoDB identity/password variables from `.env.example` in ignored `.env`; keep the existing SEC identification. Never overwrite an existing `.env`. This implementation generated strong local development passwords only for missing credentials; no actual values appear in tracked files. Use separate admin, transformer and dashboard credentials.
+
+```sh
+docker compose config --quiet
+docker compose up -d mongodb
+docker compose ps
+docker compose logs mongodb
+docker compose exec -T mongodb mongosh --quiet --nodb /opt/nvidia-mongodb/reconcile.js
+docker compose run --rm extractor --help
+
+# Isolated real-container tests; do not use down -v on the development project.
+RUN_MONGODB_TESTS=1 services/extractor/.venv/bin/python -m pytest tests/e2e/test_mongodb_infrastructure.py -q
+```
+
+MongoDB initialization creates empty business collections and the operational pipeline-state singleton. The authorized transformer subsequently populates Silver and Gold; see their validation reports for current counts. Initialization never drops collections or resets that singleton. Explicit reconciliation also works on existing volumes; inspect conflicts and plan migrations rather than deleting data.
+
+See [MongoDB operations and Compass instructions](services/mongodb/README.md), [physical contract](contracts/mongodb/README.md), [design](docs/mongodb-design.md) and [validation](docs/mongodb-validation.md). Full Compose config output contains expanded local configuration; use `config --quiet` when sharing diagnostics.
+
+## Bronze-to-Silver execution
+
+The transformer uses Python 3.12 and locked uv dependencies. It reads only finalized manifest references and verifies original sizes/checksums. It connects with the collection-scoped transformer user; no administrative credentials are passed to it. Bronze and its contract mount read-only; a separate named volume coordinates one-shot writers. MongoDB must be healthy before the transformer runs. The extractor is never triggered by transformation.
+
+```sh
+docker compose exec -T mongodb mongosh --quiet --nodb /opt/nvidia-mongodb/reconcile.js
+docker compose build transformer
+docker compose run --rm transformer --help
+docker compose run --rm transformer --stage silver --dry-run
+docker compose run --rm transformer --stage silver
+docker compose run --rm transformer --stage silver --source all
+docker compose run --rm transformer --stage silver --source huggingface
+docker compose run --rm transformer --stage silver --source sec
+docker compose run --rm transformer --stage silver --source nvidia
+```
+
+Initial transformation version is 1.0.0. Content processing identity is source/checksum/version, separate from extraction batch and business identity. Completed snapshots are skipped; guarded business upserts preserve newer corrections. Interrupted work remains marked dirty until replay reconciles the saved plan. A successful Silver change marks Gold refresh pending but never publishes Gold.
+
+See [transformer guide](services/transformer/README.md), [shared contract](contracts/transformation/README.md) and [actual Silver validation](docs/silver-validation.md). Gold execution is described below. Existing .env credentials are reused unchanged; only transformer credentials enter the transformer container.
+
+## Silver-to-Gold execution
+
+Gold consumes clean, validated Silver without downloading data or using Bronze for analytics. It preserves all market sessions, calculates adjusted-price indicators, independently aggregates source events and produces descriptive 1D/3D/5D reactions. A shared writer lock and conditional publication keep incomplete generations invisible. Only the pipeline-state active generation is readable as current analytics.
+
+```sh
+docker compose build transformer
+docker compose run --rm transformer --stage gold --dry-run
+docker compose run --rm transformer --stage gold
+docker compose run --rm transformer --stage all
+```
+
+A valid unchanged generation is reused. The combined stage runs Silver first and Gold only when Silver is ready. No new container, scheduling, predictions or dashboard is introduced. See [metric definitions](docs/gold-metrics.md), [Gold execution evidence](docs/gold-validation.md) and [Gold contract](contracts/transformation/gold.md). Historical and incomplete generations are retained; readers must filter by the published generation.
+
+## Approved initial dataset baseline
+
+Three operational services (extractor, mongodb, transformer) process three heterogeneous sources (Parquet, JSON, RSS/XML). Bronze retains immutable host files; MongoDB persists Silver, Gold and processing control. Manual ETL supports idempotent snapshot processing and atomic Gold generation publication. Extractor and transformer are one-shot services; only MongoDB remains continuously running.
+
+| Validated initial dataset result | Count |
+| --- | ---: |
+| Bronze business records across three unique source snapshots | 2,781 |
+| Silver documents | 2,781 |
+| Active Gold daily summaries | 1,758 |
+| Active Gold market reactions | 318 |
+| Total active Gold documents | 2,076 |
+| Eligible source event records | 106 |
+| Completed reactions (READY) | 316 |
+| Pending reactions | 2 |
+| Passing automated tests | 207 |
+
+These are measured initial-dataset acceptance results, not application constants. Future processing must derive counts from actual inputs; never hardcode these values into business logic. Bronze counts are rows/items reconstructed from the three unique original files, not counts of files, metadata or repeated manifest references. See [baseline closure evidence](docs/project-status.md#manual-pipeline-baseline-closure--2026-12-16).

@@ -6,15 +6,15 @@
 - Write all documentation and source code in English.
 
 ## Approved Data Engineering MVP (current authorization)
-- Product Owner approved the Data Engineering MVP and accepted the Bronze extraction implementation. Current authorization is documentation closure, repository hygiene, existing offline/Docker persistence checks and one local Git baseline commit; do not perform additional live downloads during closure.
-- Current deliverable is only the filesystem Bronze extractor. Future MVP containers: extractor, transformer, mongodb and dashboard. Do not implement the other three services in this task.
+- Product Owner approved the Data Engineering MVP and accepted the Bronze extraction implementation. MongoDB, Silver and Gold implementations are approved. Current authorization is repository closure, isolated regression validation and one local baseline commit on the existing branch. Do not change business calculations or rebuild development Gold unnecessarily. Preserve Bronze and do not perform additional live source downloads.
+- Current services are extractor, MongoDB and the one-shot transformer with authorized Silver and Gold stages. Dashboard and scheduling are not authorized.
 - Sources: Hugging Face AmirTrader/YahooFinance NVDA Parquet, SEC EDGAR NVIDIA main submissions JSON (CIK 0001045810), NVIDIA Newsroom RSS/XML. Tiingo and GDELT are superseded for the MVP.
 - Bronze is immutable original files under ./data/bronze mounted at /data/bronze, with sidecars and atomic batch manifests. Never store Bronze payloads in MongoDB or rewrite downloaded bytes.
-- Future transformer reads Bronze read-only and writes Silver/Gold to one MongoDB application database; dashboard reads Gold and operational metadata.
+- Transformer reads Bronze read-only and writes Silver to one MongoDB application database. The Gold stage consumes validated Silver, publishes a consistent generation and never reads Bronze for analytics; the future dashboard will read Gold and operational metadata.
 - FinBERT, sentiment-api, ml-service, prediction training/inference, model registry and automatic scheduling are deferred. Apache Airflow remains excluded.
 - SEC requests require user-supplied genuine identifying SEC_USER_AGENT; never invent or transmit placeholder contacts. Do not persist contact headers or signed URLs in logs/metadata.
-- Main owns contracts/bronze version 1.0, root Compose/environment/docs/integration. Extractor owns services/extractor including unit tests and Dockerfile. QA owns tests/integration and tests/e2e; no production edits during reviews. Preserve all specialized agent configurations.
-- Bronze is approved. Create the authorized local baseline commit on the existing branch, then stop. MongoDB, transformer, Silver/Gold, dashboard and scheduling need separate authorization. Do not push or create branches.
+- Main owns Bronze contract 1.0, MongoDB physical contract 1.2, transformation contract 1.0.0, root Compose/environment/docs/integration. Transformer owns services/transformer. MongoDB agent owns services/mongodb initialization and definitions. Extractor owns services/extractor including unit tests and Dockerfile. QA owns tests/integration and tests/e2e; no production edits during reviews. Preserve all specialized agent configurations.
+- Bronze baseline is committed. MongoDB, Silver and Gold are approved. The local baseline commit is authorized; pushing and new branches are not. Dashboard and scheduling remain deferred.
 
 ## Spec-Driven Development
 - Follow the approved scope and review checkpoints documented in README.md and docs/project-status.md. Use reviewed shared contracts; explicit Product Owner authorization supersedes the earlier planning phase sequence.
@@ -25,7 +25,7 @@
 ## Architecture and data
 - Target four MVP services: extractor, transformer, mongodb, and dashboard; sentiment-api and ml-service are deferred. Use Docker Compose, lightweight Python ETL, uv, one MongoDB instance, and one application database. Do not introduce Apache Airflow.
 - Support local macOS development and CPU execution; keep infrastructure reproducible and lightweight.
-- Use filesystem Bronze for original files and extraction metadata; future MongoDB Silver for cleaning/normalization/business deduplication and Gold for integrated analytics. Sentiment enrichment, predictive features and predictions are deferred. Future control collections hold operational metadata.
+- Use filesystem Bronze for original files and extraction metadata, implemented MongoDB Silver for cleaning/normalization/business deduplication, and Gold for integrated descriptive analytics. Sentiment enrichment, predictive features and predictions are deferred. Persistent control collections hold operational metadata.
 - Preserve lineage and batch tracking. Design idempotent processing, error handling, retries, and data quality validation across services.
 - Use UTC timestamps and distinguish event time, source publication time, and availability/ingestion time. Prevent future information from entering features; use time-aware evaluation and fit preprocessing only on training data.
 - Version features and models and record data, configuration, and evaluation provenance for reproducibility.

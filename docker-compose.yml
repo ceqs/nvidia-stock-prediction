@@ -15,3 +15,54 @@ services:
       - ./data/bronze:/data/bronze
     init: true
     restart: "no"
+
+  mongodb:
+    image: mongo:8.0.40-noble
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-}
+      MONGO_INITDB_DATABASE: nvidia_analytics
+      MONGODB_TRANSFORMER_USERNAME: ${MONGODB_TRANSFORMER_USERNAME:-}
+      MONGODB_TRANSFORMER_PASSWORD: ${MONGODB_TRANSFORMER_PASSWORD:-}
+      MONGODB_DASHBOARD_USERNAME: ${MONGODB_DASHBOARD_USERNAME:-}
+      MONGODB_DASHBOARD_PASSWORD: ${MONGODB_DASHBOARD_PASSWORD:-}
+    command: ["mongod", "--auth", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:${MONGODB_PORT:-27017}:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - ./services/mongodb:/opt/nvidia-mongodb:ro
+      - ./services/mongodb/10-init.js:/docker-entrypoint-initdb.d/10-init.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--nodb", "/opt/nvidia-mongodb/healthcheck.js"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  transformer:
+    build:
+      context: ./services/transformer
+    environment:
+      BRONZE_ROOT: /data/bronze
+      BRONZE_CONTRACT_ROOT: /app/contracts/bronze
+      TRANSFORMER_STATE_ROOT: /data/transformer-state
+      MONGODB_HOST: mongodb
+      MONGODB_PORT: 27017
+      MONGODB_DATABASE: nvidia_analytics
+      MONGODB_TRANSFORMER_USERNAME: ${MONGODB_TRANSFORMER_USERNAME:-}
+      MONGODB_TRANSFORMER_PASSWORD: ${MONGODB_TRANSFORMER_PASSWORD:-}
+    volumes:
+      - ./data/bronze:/data/bronze:ro
+      - ./contracts/bronze:/app/contracts/bronze:ro
+      - transformer_state:/data/transformer-state
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    init: true
+    restart: "no"
+
+volumes:
+  mongodb_data:
+  transformer_state:
