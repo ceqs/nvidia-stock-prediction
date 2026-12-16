@@ -9,12 +9,18 @@ from transformer.services.transformation_coordinator import run
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Transform finalized local Bronze snapshots into MongoDB Silver')
+    parser.add_argument('--scheduled', action='store_true', help='Run automatic Silver/Gold scheduling')
     parser.add_argument('--stage', choices=['silver', 'gold', 'all'], default='silver')
     parser.add_argument('--source', choices=['all', 'huggingface', 'sec', 'nvidia'], default='all')
     parser.add_argument('--dry-run', action='store_true', help='Validate and analyze without database writes')
     parser.add_argument('--transformation-version', default='1.0.0', help='Explicit semantic transformation contract version; changes require all sources')
     parser.add_argument('--calculation-version', default='1.0.0')
     args = parser.parse_args(argv)
+    if args.scheduled:
+        if args.dry_run or args.source != 'all' or args.stage != 'silver':
+            parser.error('--scheduled cannot be combined with manual stage/source/dry-run options')
+        from transformer.scheduler import serve
+        return serve()
     if args.stage in ('gold', 'all') and args.source != 'all':
         parser.error('Gold and combined stages require --source all')
     db = None

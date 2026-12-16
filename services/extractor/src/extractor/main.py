@@ -11,12 +11,16 @@ from extractor.storage.bronze_storage import ConcurrentExecutionError
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Download original NVDA data into filesystem Bronze")
     parser.add_argument("--source", choices=["all", *SOURCES], default="all")
+    parser.add_argument("--scheduled", action="store_true", help="Run the automatic source scheduler")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     # HTTP library logs may contain signed redirect URLs; never enable them.
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     try:
+        if args.scheduled:
+            from extractor.scheduler import run_scheduler
+            return run_scheduler()
         manifest = ExtractionCoordinator(Settings.from_env()).run(None if args.source == "all" else [args.source])
         return {"COMPLETED": 0, "FAILED": 1, "PARTIAL": 2}[manifest["status"]]
     except ConcurrentExecutionError:

@@ -1,3 +1,5 @@
+> Current task: coordinated Analytics REST API and Streamlit dashboard implementation is authorized. The manual pipeline baseline is committed at 9e2131addef1ff05a5b71aa5f52597a1936d10d6. Preserve existing data; no ETL rerun, commit or push is authorized in this task.
+
 > Current checkpoint: MongoDB, Silver and Gold are approved. The Product Owner authorized local repository baseline closure before dashboard development. Historical sections below retain their original scope. See [Gold validation](gold-validation.md) for the final current evidence.
 
 # Project status
@@ -64,3 +66,39 @@ Final closure validation results are recorded below after the checks complete. T
 - Intended repository inventory: 90 text files total, including seven custom agent definitions; 55 changed/new files in this baseline. Both service uv.lock files and intentional synthetic fixtures are included. No deletions, actual credentials/contact values, personal absolute paths, binary datasets or local runtime artifacts were found in the candidate inventory.
 - Runtime ignore checks passed for local env files, Bronze/manifests, database files under data/, secrets, temporary files, logs, Python environments and caches. Docker named volumes remain external to the checkout.
 - JSON documentation examples and whitespace checks passed. The staged diff and explicit file inventory are reviewed before the authorized local commit; no push or branch creation.
+
+## Coordinated analytics application — authorized development
+
+The Product Owner approved a five-container architecture: extractor, transformer, mongodb, analytics-api and dashboard. Backend and frontend develop concurrently against the main-owned REST contract, with independent QA. The API exclusively reads published Gold and approved operational metadata using the existing read-only account. Streamlit exclusively consumes REST, without MongoDB dependencies, credentials or Bronze access. Persistent application startup excludes ETL jobs.
+
+The native dashboard and qa agents are active; the newly created analytics_api profile is not exposed by this session's selector, so the explicitly authorized native implementation-agent fallback owns services/analytics-api. Final runtime and visual evidence will be recorded in analytics-api-validation.md and dashboard-validation.md. Dashboard, API and MongoDB must remain healthy for review; scheduling, sentiment, ML and predictions remain excluded.
+
+## Full-stack application delivery — ready for Product Owner review
+
+Analytics API and all five dashboard pages are implemented and live. Persistent services mongodb, analytics-api and dashboard are healthy; extractor and transformer remain independent manual jobs. All 324 automated/regression tests passed: 207 existing, 33 backend unit, 15 dashboard unit and 69 independent full-stack QA cases. All 16 final HTTP endpoint/documentation checks returned 200 and runtime OpenAPI exactly matches the generated version-controlled specification.
+
+Real Chrome/Playwright checks covered all five pages at 1440×900 and 1280×800, with nonempty charts, no horizontal overflow or browser/Streamlit exceptions. Final browser interaction checks cover date presets, custom-range availability, known-event search/details, reaction-window changes, raw/adjusted price modes and refresh. Initial spacing/clipped-header issues were corrected and screenshots recaptured.
+
+All eight database collection hashes, the publication/readiness state, all 14 Bronze files and local .env remain unchanged. No source download or ETL/Gold rebuild occurred. Dashboard has REST access only; the API retains the existing four-collection find-only account. No permissions expanded. Counts remain derived from real records/control evidence. CSV export and missing NVIDIA source links are explicitly limited, with no fabricated alternatives.
+
+Review [API validation](analytics-api-validation.md) and [dashboard validation](dashboard-validation.md) for runtime evidence, screenshot paths, limitations and commands. Current work is uncommitted; no push or branch creation occurred. Stop for Product Owner review before scheduling, sentiment or ML work.
+
+## Phase 14 automatic scheduling integration
+
+The approved API/dashboard implementation is preserved. Current authorization completes the five-service MVP through in-process extractor/transformer scheduling and read-only operational monitoring. Source defaults: daily market check at 08:00 Europe/Madrid, SEC/RSS every 30 minutes, transformation pending-work checks every five minutes. Existing manual commands remain supported.
+
+Implementation and final acceptance evidence are consolidated in [scheduling validation](scheduling-validation.md). [Architecture](mvp-1.0-architecture.md) and [operations](scheduling.md) describe startup, recovery, bounded monitoring, freshness and laptop limitations. Earlier counts and no-scheduling statements remain historical phase evidence. No AI/ML, additional providers, destructive data changes, commits or pushes are authorized.
+
+Phase 14 acceptance: **399 automated tests passed**, all five services healthy, three real startup checks HTTP 200 / UNCHANGED, actual five-minute transformer cron observed SKIPPED, unchanged database hashes and original Bronze/.env hashes. One new legitimate extraction manifest records startup. Final browser checks passed 1440×900 and 1280×800 including automatic monitoring refresh. Current MVP readiness: PASSED within documented local operational limits. Stop for Product Owner review; no AI/ML work begins.
+
+## MVP 1.0 final local Git baseline
+
+The Product Owner approved the completed five-service MVP and authorized one new local commit, without branch changes, tags, amendments or remote push. The baseline includes the previously committed Bronze/MongoDB/Silver/Gold implementations plus the reviewed API, dashboard, scheduling, monitoring, recovery, contracts, lockfiles, tests and documentation.
+
+Final closure validation exercised all 399 automated cases: extractor/integration 98, transformer 60, API/isolation 60, dashboard 55, live HTTP 26, and isolated Docker 100. The first combined Docker run reported 99 passes and one failure because a historical Silver acceptance test assumed exactly seven manifests. Normal scheduling had legitimately increased that number to nine. The test now captures finalized immutable inputs in an isolated temporary directory and derives manifest/reference/failure counts; its targeted recheck passed. No application functionality was changed and no unresolved test failure remains.
+
+Compose configuration passed in both the working checkout and a clean source-only export using `.env.example`. The README now documents fresh-clone credential setup, startup, all default Europe/Madrid schedules, monitoring, stopping and resuming. No credentials or downloaded data are required in Git; actual provider availability and private setup remain runtime prerequisites. Existing initial-dataset acceptance checks require the documented local Bronze dataset; synthetic tests remain isolated.
+
+The complete intended inventory was reviewed: 70 changed/new files, with no deletions. Existing Bronze, database configuration, Silver/Gold logic and synthetic fixture generators already tracked in the parent baseline remain included in the repository. The ignore rules already cover local credentials, runtime data, screenshots, logs, environments, caches and OS/editor files; no ignore change was necessary. Secret scanning checked every repository candidate against actual configured secrets/contact details and key/token/credential-URL patterns. Six URL matches were reviewed synthetic sanitization fixtures, not real credentials. No actual secrets, personal absolute paths or runtime datasets were found. Whitespace validation passed.
+
+All five development services remained running and healthy throughout closure. No manual source download, application restart, development-data deletion, volume removal, new feature or business-calculation change was performed. The running schedulers retain their normal independent operation. FinBERT sentiment analysis and ML prediction services remain future scope.

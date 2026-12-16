@@ -2,11 +2,47 @@
 
 The long-term research objective is next-trading-session NVIDIA stock direction prediction. The approved current strategy is to establish a functional Data Engineering pipeline with real external data first. AI/ML is deferred; additional sources are not assumed to improve future predictions.
 
-## Current scope
+## MVP 1.0
 
-The Product Owner has approved the implemented one-shot Python Bronze extractor. The future MVP has four containers: extractor, transformer, MongoDB and Streamlit dashboard. MongoDB infrastructure, Silver and Gold are approved; three operational Docker services provide the manual pipeline. Dashboard remains deferred. FinBERT, sentiment API, ML service, training, predictions, model registry and scheduling are deferred. Apache Airflow is excluded.
+The approved manual pipeline baseline is `9e2131addef1ff05a5b71aa5f52597a1936d10d6`. The completed MVP integrates automatic extraction and transformation into the existing five-service application: extractor, transformer, mongodb, analytics-api and dashboard. Browser → Streamlit → FastAPI → published MongoDB Gold remains the analytical path. The dashboard receives neither database credentials nor filesystem mounts.
 
-Bronze implementation and real-source validation are complete and approved at baseline `77e3fee6cf2ede2ec7fd5eb5b07b61366ec1b4d6`. The Product Owner authorized MongoDB storage infrastructure and database tests. The Product Owner approved the completed manual pipeline and authorized a local repository baseline. Dashboard and scheduling remain deferred. No remote push or new branch is authorized. See [project status](docs/project-status.md).
+```sh
+docker compose up -d --build
+docker compose ps
+```
+
+Compose starts both ETL schedulers and all presentation/database services. Explicit CLI arguments retain one-shot behavior. Scheduling configuration, recovery and operational monitoring are documented in [scheduling](docs/scheduling.md), [MVP architecture](docs/mvp-1.0-architecture.md) and [validation](docs/scheduling-validation.md). AI/ML and sentiment remain deferred. The Product Owner approved the completed MVP and its local Git baseline. FinBERT sentiment analysis and machine learning prediction services remain future work.
+
+## Fresh-clone setup and operation
+
+Install Docker Desktop (or Docker Engine with Compose) and start it. The images use Python 3.12 and committed uv lockfiles; no host Python packages are needed for application operation. Native ARM64 development is supported.
+
+1. Clone the repository and enter its root directory.
+2. Copy `.env.example` to `.env` only if `.env` does not already exist.
+3. Set `SEC_USER_AGENT` to your genuine organization/project and contact email. Set three separate strong random passwords for `MONGO_INITDB_ROOT_PASSWORD`, `MONGODB_TRANSFORMER_PASSWORD` and `MONGODB_DASHBOARD_PASSWORD`; retain or customize their corresponding usernames. Generate passwords privately using a password manager. Never commit `.env`.
+4. Create the empty host Bronze directory and start the platform:
+
+```sh
+mkdir -p data/bronze
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+First start initializes MongoDB collections/users and runs enabled startup extraction and transformation checks. If transformation checks before a manifest is finalized, the next scheduled check discovers it. An empty dataset remains explicitly unavailable until a valid Gold generation is published; startup does not require bundled datasets. External network/provider availability and genuine SEC identification are required for new extraction. Do not copy development credentials or datasets from another checkout.
+
+Open [Dashboard](http://localhost:8501) or [Swagger](http://localhost:8000/docs). Inspect operation with `docker compose logs --tail=100 extractor transformer` and `curl -fsS http://localhost:8000/api/v1/pipeline/schedules`. Stop safely with `docker compose stop`; resume with `docker compose up -d`. Named volumes and the Bronze bind mount survive stopping. Do not remove volumes to troubleshoot an existing database; credential changes on an existing volume require authenticated reconciliation, as documented in the MongoDB service guide.
+
+| Process | Default schedule |
+| --- | --- |
+| Hugging Face | Daily at 08:00 Europe/Madrid |
+| SEC EDGAR | Every 30 minutes |
+| NVIDIA Newsroom | Every 30 minutes |
+| Transformer | Every 5 minutes |
+| Gold | Dependent processing when required |
+| Dashboard monitoring | Every 30 seconds while Data Pipeline is active |
+
+Cron schedules use `SCHEDULER_TIMEZONE=Europe/Madrid`; stored timestamps remain UTC. `.env.example` documents source enable flags, startup controls and cron overrides. Monitoring distinguishes scheduler health, successful checks, source freshness and downstream readiness. All five services run continuously in scheduled Compose mode; explicit manual CLI commands below remain one-shot.
 
 ## Sources
 
@@ -24,7 +60,7 @@ The extractor stores original bytes under `./data/bronze`, bind-mounted at `/dat
 
 Identical valid bytes reuse the existing snapshot and sidecar with an `UNCHANGED` result in a new manifest. No business record deduplication occurs here. Failed sources do not prevent others running. A process lock rejects overlapping runs against the same root. Interrupted runs can leave unreferenced files; consumers ignore anything not referenced by a final manifest. No automatic retention or deletion.
 
-Transformer: read Bronze and manifests read-only and write normalized MongoDB Silver. The Gold stage reads validated Silver and publishes generation-scoped descriptive analytics. Future dashboard: read Gold and operational metadata. See [contract 1.0](contracts/bronze/README.md), [metadata schema](contracts/bronze/extraction-metadata.schema.json), and [manifest schema](contracts/bronze/batch-manifest.schema.json).
+Transformer: read Bronze and manifests read-only and write normalized MongoDB Silver. The Gold stage reads validated Silver and publishes generation-scoped descriptive analytics. Dashboard: consume API projections of published Gold and authorized operational metadata. See [contract 1.0](contracts/bronze/README.md), [metadata schema](contracts/bronze/extraction-metadata.schema.json), and [manifest schema](contracts/bronze/batch-manifest.schema.json).
 
 ## Manual Docker execution
 
@@ -41,11 +77,11 @@ docker compose run --rm extractor --source sec
 docker compose run --rm extractor --source nvidia
 ```
 
-The default is `--source all`. Each invocation terminates. Files remain on the host after `--rm` removes the container. Never overwrite an existing local `.env`. Do not paste the real SEC identity into tracked files or reports. Missing or placeholder SEC identity fails before any SEC request. Follow [SEC fair-access guidance](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data); this extractor sends serial requests with conservative spacing and respects Retry-After.
+The one-shot application default is `--source all`. Explicit source commands terminate; `docker compose run --rm extractor` without arguments inherits Compose’s scheduled command. Files remain on the host after `--rm` removes the container. Never overwrite an existing local `.env`. Do not paste the real SEC identity into tracked files or reports. Missing or placeholder SEC identity fails before any SEC request. Follow [SEC fair-access guidance](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data); this extractor sends serial requests with conservative spacing and respects Retry-After.
 
 Exit codes: `0` all requested sources completed/unchanged; `2` partial success; `1` all failed; `3` lock contention or fatal storage/configuration failure. A source may be unavailable independently of implementation correctness.
 
-Configurable variables are in `.env.example`. `HTTP_MAX_RETRIES` counts retries after the first request. If Retry-After exceeds the delay budget, extraction fails without retrying too soon. TLS verification remains enabled. No endpoint substitutions or automatic scheduling.
+Configurable variables are in `.env.example`. `HTTP_MAX_RETRIES` counts retries after the first request. If Retry-After exceeds the delay budget, extraction fails without retrying too soon. TLS verification remains enabled. No endpoint substitutions. Automatic schedules reuse the same extraction policies.
 
 ## Local offline tests
 
@@ -60,7 +96,7 @@ Offline tests use synthetic fixtures and mocked HTTP; they do not prove provider
 ## Repository structure
 
 ```text
-.codex/agents/                seven retained specialist development agents
+.codex/agents/                seven validated profiles plus new analytics_api profile
 contracts/bronze/             schemas and shared consumer contract
 docs/                         status, decisions and unresolved questions
 services/extractor/           implementation, Dockerfile, uv.lock, unit tests
@@ -69,13 +105,17 @@ tests/e2e/                    opt-in Docker persistence checks
 data/bronze/                 ignored host raw snapshots, sidecars and manifests
 services/mongodb/            BSON schemas, indexes, roles and reconciliation
 contracts/mongodb/           physical database contract 1.2
-services/transformer/         one-shot Silver and Gold processing
+services/transformer/         one-shot and scheduled Silver and Gold processing
+services/analytics-api/       read-only FastAPI analytics backend
+services/dashboard/           REST-only Streamlit and Plotly frontend
+contracts/analytics-api/      shared REST contract and generated OpenAPI
 contracts/transformation/     snapshot, correction and recovery contract
-docker-compose.yml           extractor, MongoDB and transformer
+contracts/scheduling/         bounded operational monitoring contract
+docker-compose.yml           five-service ETL and analytics application
 .env.example                 safe configuration template
 ```
 
-Main owns architecture/contracts/root Compose/environment/docs/integration. Native extractor owns its service and unit tests; native QA owns integration/e2e tests and independent review. Dashboard implementation requires future authorization. All seven custom agents were natively validated in Phase 1/1.5. See [AGENTS.md](AGENTS.md), [decisions](docs/decisions.md) and [open questions](docs/open-questions.md).
+Main owns architecture/contracts/root Compose/environment/docs/integration. Native extractor owns its service and unit tests; native QA owns integration/e2e tests and independent review. The completed MVP includes the dashboard and automatic scheduling. All seven custom agents were natively validated in Phase 1/1.5. See [AGENTS.md](AGENTS.md), [decisions](docs/decisions.md) and [open questions](docs/open-questions.md).
 
 ## MongoDB infrastructure
 
@@ -130,11 +170,11 @@ docker compose run --rm transformer --stage gold
 docker compose run --rm transformer --stage all
 ```
 
-A valid unchanged generation is reused. The combined stage runs Silver first and Gold only when Silver is ready. No new container, scheduling, predictions or dashboard is introduced. See [metric definitions](docs/gold-metrics.md), [Gold execution evidence](docs/gold-validation.md) and [Gold contract](contracts/transformation/gold.md). Historical and incomplete generations are retained; readers must filter by the published generation.
+A valid unchanged generation is reused. The combined stage runs Silver first and Gold only when Silver is ready. Gold uses the existing transformer; it introduces no separate container or predictive functionality. See [metric definitions](docs/gold-metrics.md), [Gold execution evidence](docs/gold-validation.md) and [Gold contract](contracts/transformation/gold.md). Historical and incomplete generations are retained; readers must filter by the published generation.
 
-## Approved initial dataset baseline
+## Historical approved initial dataset baseline
 
-Three operational services (extractor, mongodb, transformer) process three heterogeneous sources (Parquet, JSON, RSS/XML). Bronze retains immutable host files; MongoDB persists Silver, Gold and processing control. Manual ETL supports idempotent snapshot processing and atomic Gold generation publication. Extractor and transformer are one-shot services; only MongoDB remains continuously running.
+At the historical manual-pipeline checkpoint, three operational services (extractor, mongodb, transformer) processed three heterogeneous sources (Parquet, JSON, RSS/XML). Bronze retains immutable host files; MongoDB persists Silver, Gold and processing control. Manual ETL supports idempotent snapshot processing and atomic Gold generation publication. At that checkpoint, extractor and transformer were one-shot services and only MongoDB ran continuously; the completed MVP now runs all five services.
 
 | Validated initial dataset result | Count |
 | --- | ---: |
@@ -149,3 +189,17 @@ Three operational services (extractor, mongodb, transformer) process three heter
 | Passing automated tests | 207 |
 
 These are measured initial-dataset acceptance results, not application constants. Future processing must derive counts from actual inputs; never hardcode these values into business logic. Bronze counts are rows/items reconstructed from the three unique original files, not counts of files, metadata or repeated manifest references. See [baseline closure evidence](docs/project-status.md#manual-pipeline-baseline-closure--2026-12-16).
+
+## Live analytics application
+
+```sh
+docker compose build analytics-api dashboard
+docker compose up -d mongodb analytics-api dashboard
+docker compose ps
+```
+
+Dashboard: http://localhost:8501. API Swagger: http://localhost:8000/docs. ReDoc: http://localhost:8000/redoc. OpenAPI: http://localhost:8000/openapi.json. Health/readiness: /health and /ready. Only persistent services start with the command above; extraction and transformation are not triggered.
+
+The API uses the existing read-only dashboard database account. Streamlit receives only its internal REST URL and HTTP configuration. Frontend/backend Docker networks separate dashboard from MongoDB. Configure optional localhost ports in .env.example; preserve the existing local .env. Reports and examples never include real credentials.
+
+See [API validation](docs/analytics-api-validation.md) and [dashboard validation](docs/dashboard-validation.md) for actual checks and screenshots. Initial dataset counts elsewhere are measured baseline observations, never production constants.

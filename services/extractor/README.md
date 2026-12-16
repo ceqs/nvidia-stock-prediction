@@ -1,6 +1,6 @@
 # Bronze extractor
 
-One-shot Python 3.12 service preserving the original approved Parquet, JSON and XML files in filesystem Bronze. No MongoDB, AI/ML, transformation or scheduling dependencies are included.
+Python 3.12 service with one-shot and scheduled modes preserving the original approved Parquet, JSON and XML files in filesystem Bronze. No MongoDB, AI/ML or transformation dependencies are included. APScheduler 3.11.3 provides in-process scheduling.
 
 ## Run from the repository root
 
@@ -71,3 +71,66 @@ manifest = ExtractionCoordinator(settings, client=client, sleep=lambda seconds: 
 ```
 
 Caller-supplied clients remain caller-owned. Production URLs are fixed constants, not environment overrides. `BronzeStorage.publish_file`, `publish_json` and `execution_lock` are the publication and concurrency test seams.
+
+## Automatic scheduling
+
+`python -m extractor.main --scheduled` runs independent wall-clock source schedules.
+The existing `--source` commands remain one-shot and ignore scheduler enable flags.
+Compose selects scheduled mode; this service does not start transformation.
+
+| Variable | Default |
+| --- | --- |
+| `EXTRACTOR_SCHEDULER_ENABLED` | `true` |
+| `EXTRACTOR_RUN_ON_STARTUP` | `true` |
+| `SCHEDULER_TIMEZONE` | `Europe/Madrid` |
+| `EXTRACTOR_HUGGINGFACE_CRON` | `0 8 * * *` |
+| `EXTRACTOR_SEC_CRON` | `*/30 * * * *` |
+| `EXTRACTOR_NVIDIA_CRON` | `*/30 * * * *` |
+| `EXTRACTOR_HUGGINGFACE_ENABLED` | `true` |
+| `EXTRACTOR_SEC_ENABLED` | `true` |
+| `EXTRACTOR_NVIDIA_ENABLED` | `true` |
+| `SCHEDULER_STATUS_ROOT` | `/data/scheduler-status` |
+
+Booleans accept `true` or `false`. All five-field cron expressions and the IANA
+timezone are validated at startup. Cron day-of-week numbers follow APScheduler:
+Monday is 0; names such as `mon` avoid ambiguity. Daily 08:00 runs in Madrid local
+time, including seasonal UTC offset changes. Transition-hour cron schedules can
+skip nonexistent wall times or run twice at repeated times. Existing byte-level
+idempotency remains authoritative.
+
+Cron callbacks enqueue a bounded set of source names. One worker drains all due
+sources as a single existing coordinator batch. Sources becoming due while a
+batch runs remain pending. A manual process holding the Bronze lock postpones
+scheduled work with ten-second retries; it never loses pending sources or creates
+failure manifests solely for contention. Provider failures receive existing HTTP
+retries and are retried at the next source schedule. Per-job coalescing, one maximum
+callback instance and a one-hour misfire grace prevent historical replay storms.
+Cold restart performs at most one enabled startup check and resumes recorded
+pending work. It does not reconstruct every missed interval while offline.
+
+SIGTERM/SIGINT stops new dispatches and finishes active work, continuing heartbeats.
+The orchestrator's stop grace period should allow bounded HTTP retries to finish;
+a forced kill can leave unreferenced files, which the existing Bronze publication
+contract safely excludes. No existing data is deleted. A laptop must remain awake
+with Docker running for schedules to execute.
+
+Atomic `extractor.json` on the separate operational volume follows
+[monitoring contract 1.0](../../contracts/scheduling/README.md). It retains at most
+50 execution summaries and persists prior success/failure evidence across restarts.
+Heartbeats are independent of downloads and occur at least every ten seconds;
+execution transitions also persist immediately. Source durations represent the
+containing batch duration, since the existing manifest does not report individual
+attempt durations. Source freshness comes from the successful snapshot sidecar;
+a successful unchanged download never advances its source date or last-change time.
+A separate scheduler ownership lock prevents multiple monitoring writers.
+
+Health command: `python -m extractor.scheduler --healthcheck`. A fresh heartbeat
+(within 90 seconds) and running initialized scheduler are required. Provider failure
+is an execution failure, not a liveness failure. Explicitly disabled scheduled mode
+keeps a live heartbeat with `DISABLED` status. Missing, stale, malformed and stopped
+status fail health. Monitoring files contain only sanitized error codes.
+
+Tests may inject an existing `ExtractionCoordinator` using mocked HTTP into
+`ExtractorScheduler(config, coordinator, clock=...)`. `enqueue`, `dispatch`,
+`execute`, `heartbeat` and `shutdown` expose deterministic lifecycle seams; tests can
+reschedule registered APScheduler jobs to short intervals in isolated storage.

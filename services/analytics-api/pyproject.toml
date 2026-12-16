@@ -1,0 +1,19 @@
+[project]
+name = "nvda-analytics-api"
+version = "1.0.0"
+description = "Read-only published Gold analytics REST API"
+requires-python = ">=3.12,<3.13"
+dependencies = ["fastapi>=0.115,<1", "pydantic>=2.10,<3", "pymongo>=4.11,<5", "uvicorn>=0.34,<1"]
+
+[dependency-groups]
+dev = ["pytest>=8.3,<9", "httpx>=0.28,<1"]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/analytics_api"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

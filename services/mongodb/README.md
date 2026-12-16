@@ -1,6 +1,6 @@
 # MongoDB infrastructure — MVP 1.0
 
-This service initializes one standalone authenticated MongoDB database, `nvidia_analytics`. It does not extract or transform data. Bronze stays on the host filesystem; no complete Parquet, JSON or XML payloads are accepted by the top-level collection schemas. The transformer implements Silver and is authorized to publish Gold; the dashboard remains future work.
+This service initializes one standalone authenticated MongoDB database, `nvidia_analytics`. It does not extract or transform data. Bronze stays on the host filesystem; no complete Parquet, JSON or XML payloads are accepted by the top-level collection schemas. The transformer implements Silver and is authorized to publish Gold; the dashboard consumes the read-only analytics API.
 
 ## Files and runtime
 
@@ -19,7 +19,7 @@ Root credentials authenticate in `admin`; application users authenticate in `nvi
 
 | Account/role | Access |
 | --- | --- |
-| Administrator / root in admin | Initialization, reconciliation and administrative inspection; never future normal ETL/dashboard traffic |
+| Administrator / root in admin | Initialization, reconciliation and administrative inspection; never normal ETL/dashboard traffic |
 | Transformer / transformer_processor | `find`, `insert`, `update` on exactly the eight approved collections; no delete, drop, user management, schema/index administration or validation bypass |
 | Dashboard / dashboard_reader | `find` on `gold_daily_summary`, `gold_market_reactions`, `etl_batches`, `etl_processed_files` only; no Silver/error access and no writes |
 
@@ -42,7 +42,7 @@ The reconciliation command gets credentials from the container environment, neve
 
 Reconciliation first checks existing index names, ordered key patterns, uniqueness, partial-filter and incompatible options. A conflict fails explicitly and never silently drops/replaces an index. Then it creates missing collections or applies `collMod` with `validationLevel: strict`, `validationAction: error`, and creates missing indexes. Existing documents are not deleted or rewritten. Existing documents that violate an updated validator remain stored until a separately reviewed migration; strict validation rejects their future invalid updates. Operators should audit them before schema deployment. Unique-index creation fails if existing data conflict; no deduplication is attempted. Changes across collections are not transactional: fix the reported conflict and rerun. Unexpected extra indexes remain unchanged and require explicit review rather than automatic removal.
 
-Only `_id: pipeline-state` in `etl_batches` is seeded using `$setOnInsert`. Reconciliation cannot reset its dirty/readiness/version or published generation fields. Initialization does not populate Silver or Gold business records; authorized transformer executions populate them. MongoDB has no built-in foreign-key enforcement: future processing verifies references and record accounting.
+Only `_id: pipeline-state` in `etl_batches` is seeded using `$setOnInsert`. Reconciliation cannot reset its dirty/readiness/version or published generation fields. Initialization does not populate Silver or Gold business records; authorized transformer executions populate them. MongoDB has no built-in foreign-key enforcement: the transformer verifies references and record accounting.
 
 ## Inspect with mongosh without exposing credentials
 
@@ -423,7 +423,7 @@ app.etl_batches.updateOne(
 // Require matchedCount === 1; otherwise publication failed and must be reviewed/retried.
 ```
 
-A future dashboard reads the active pointer once and uses it for both Gold collections. Prior generations remain; no automatic deletion is authorized. File-processing states DISCOVERED → VALIDATING → WRITING → COMPLETED, plus FAILED/REVIEW_REQUIRED and attempt timestamps, support replay after interruption. Execution states remain separate from extraction batch states. The scripts do not implement those transitions, lock management, transformations, data insertion or aggregations.
+The analytics API reads the active pointer once and uses it for both Gold collections exposed to the dashboard. Prior generations remain; no automatic deletion is authorized. File-processing states DISCOVERED → VALIDATING → WRITING → COMPLETED, plus FAILED/REVIEW_REQUIRED and attempt timestamps, support replay after interruption. Execution states remain separate from extraction batch states. The scripts do not implement those transitions, lock management, transformations, data insertion or aggregations.
 
 ## Validation
 

@@ -6,15 +6,15 @@
 - Write all documentation and source code in English.
 
 ## Approved Data Engineering MVP (current authorization)
-- Product Owner approved the Data Engineering MVP and accepted the Bronze extraction implementation. MongoDB, Silver and Gold implementations are approved. Current authorization is repository closure, isolated regression validation and one local baseline commit on the existing branch. Do not change business calculations or rebuild development Gold unnecessarily. Preserve Bronze and do not perform additional live source downloads.
-- Current services are extractor, MongoDB and the one-shot transformer with authorized Silver and Gold stages. Dashboard and scheduling are not authorized.
+- Product Owner approved the completed MVP 1.0. Current authorization is final repository hygiene, documentation consistency, regression validation and one local Git commit. Preserve all implementation and running data. Do not change application functionality, stop services, create/switch branches, tag, amend, or push.
+- Exactly five application services: extractor, transformer, mongodb, analytics-api and dashboard. APScheduler runs inside ETL services; no external orchestrator or additional scheduler container. Existing one-shot commands remain supported. Dashboard remains REST-only; API remains database read-only.
 - Sources: Hugging Face AmirTrader/YahooFinance NVDA Parquet, SEC EDGAR NVIDIA main submissions JSON (CIK 0001045810), NVIDIA Newsroom RSS/XML. Tiingo and GDELT are superseded for the MVP.
 - Bronze is immutable original files under ./data/bronze mounted at /data/bronze, with sidecars and atomic batch manifests. Never store Bronze payloads in MongoDB or rewrite downloaded bytes.
-- Transformer reads Bronze read-only and writes Silver to one MongoDB application database. The Gold stage consumes validated Silver, publishes a consistent generation and never reads Bronze for analytics; the future dashboard will read Gold and operational metadata.
-- FinBERT, sentiment-api, ml-service, prediction training/inference, model registry and automatic scheduling are deferred. Apache Airflow remains excluded.
+- Transformer reads Bronze read-only and writes Silver to one MongoDB application database. The Gold stage consumes validated Silver, publishes a consistent generation and never reads Bronze for analytics; the dashboard reads only REST projections from analytics-api and receives no MongoDB credentials or Bronze mounts.
+- FinBERT, sentiment-api, ml-service, prediction training/inference, model registry are deferred. Apache Airflow remains excluded.
 - SEC requests require user-supplied genuine identifying SEC_USER_AGENT; never invent or transmit placeholder contacts. Do not persist contact headers or signed URLs in logs/metadata.
 - Main owns Bronze contract 1.0, MongoDB physical contract 1.2, transformation contract 1.0.0, root Compose/environment/docs/integration. Transformer owns services/transformer. MongoDB agent owns services/mongodb initialization and definitions. Extractor owns services/extractor including unit tests and Dockerfile. QA owns tests/integration and tests/e2e; no production edits during reviews. Preserve all specialized agent configurations.
-- Bronze baseline is committed. MongoDB, Silver and Gold are approved. The local baseline commit is authorized; pushing and new branches are not. Dashboard and scheduling remain deferred.
+- Bronze, MongoDB, Silver, Gold, analytics API, dashboard and scheduling are complete. One final local MVP baseline commit is authorized after validation; no push, tag or branch changes.
 
 ## Spec-Driven Development
 - Follow the approved scope and review checkpoints documented in README.md and docs/project-status.md. Use reviewed shared contracts; explicit Product Owner authorization supersedes the earlier planning phase sequence.
@@ -23,7 +23,7 @@
 - Keep changes within the authorized phase and scope. Do not install dependencies, download data or models, create branches, commit, or push without authorization.
 
 ## Architecture and data
-- Target four MVP services: extractor, transformer, mongodb, and dashboard; sentiment-api and ml-service are deferred. Use Docker Compose, lightweight Python ETL, uv, one MongoDB instance, and one application database. Do not introduce Apache Airflow.
+- Target five MVP services: extractor, transformer, mongodb, analytics-api and dashboard; sentiment-api and ml-service are deferred. Use Docker Compose, lightweight Python ETL, uv, one MongoDB instance, and one application database. Do not introduce Apache Airflow.
 - Support local macOS development and CPU execution; keep infrastructure reproducible and lightweight.
 - Use filesystem Bronze for original files and extraction metadata, implemented MongoDB Silver for cleaning/normalization/business deduplication, and Gold for integrated descriptive analytics. Sentiment enrichment, predictive features and predictions are deferred. Persistent control collections hold operational metadata.
 - Preserve lineage and batch tracking. Design idempotent processing, error handling, retries, and data quality validation across services.
@@ -47,6 +47,7 @@
 | `mongodb` | MongoDB Database Engineer | `services/mongodb/` |
 | `sentiment` | NLP and Sentiment Analysis Engineer | `services/sentiment-api/` |
 | `machine_learning` | Machine Learning Engineer and Data Scientist | `services/ml-service/` |
+| `analytics_api` | FastAPI Backend Engineer | `services/analytics-api/` |
 | `dashboard` | Streamlit and Data Visualization Engineer | `services/dashboard/` |
 | `qa` | Quality Assurance and Integration Engineer | `tests/integration/`, `tests/e2e/` |
 

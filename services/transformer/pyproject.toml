@@ -3,7 +3,7 @@ name = "nvidia-silver-transformer"
 version = "1.0.0"
 description = "Manifest-driven immutable Bronze to MongoDB Silver processing"
 requires-python = ">=3.12,<3.13"
-dependencies = ["pymongo>=4.11,<5", "duckdb>=1.4,<2", "defusedxml>=0.7.1,<0.8", "jsonschema>=4.23,<5", "pandas_market_calendars==5.7.2"]
+dependencies = ["APScheduler==3.11.3", "pymongo>=4.11,<5", "duckdb>=1.4,<2", "defusedxml>=0.7.1,<0.8", "jsonschema>=4.23,<5", "pandas_market_calendars==5.7.2"]
 
 [dependency-groups]
 dev = ["pytest>=8.3,<9"]

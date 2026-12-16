@@ -81,3 +81,28 @@ See [Gold metrics](gold-metrics.md), [Gold contract](../contracts/transformation
 Accept the completed three-service manual Data Engineering pipeline: heterogeneous Parquet/JSON/RSS sources, host filesystem Bronze, authenticated MongoDB Silver/Gold, persistent controls, idempotent snapshot processing and atomic Gold generation publication. Preserve existing business calculations and development data. Record the initial measured counts and 207-test acceptance in README and project status; these observations must never become hardcoded production limits.
 
 Authorize one local commit of the reviewed implementation and documentation on the existing branch, after isolated regression checks and integrity verification. No source download, unnecessary Gold rebuild, dashboard, scheduling, AI/ML, data deletion, new branch or remote push is authorized.
+
+## Approved coordinated API and dashboard — 2026-12-16
+
+This scope supersedes the earlier four-container target and dashboard deferral. Implement five services, adding FastAPI analytics-api and Streamlit/Plotly dashboard concurrently through shared REST contracts and independent QA. Keep current ETL calculations, MongoDB permissions, immutable Bronze and published Gold unchanged.
+
+- The backend uses the existing dashboard_reader account and is the sole dashboard database-access layer.
+- Dashboard has REST configuration only, no database credentials/dependencies, no Bronze mounts and no ETL controls. Separate frontend/backend Docker networks limit connectivity.
+- Related API requests pin the published generation; mismatches return409 and trigger frontend metadata/cache refresh. No unpublished generation or mixed-generation response is exposed.
+- Operational counts disclose their evidence basis. Published-generation Silver input counts come from Gold execution control, avoiding permission expansion. Unknown counts remain null.
+- No production mock-data fallback. Preserve null pending metrics, limited coverage and descriptive/non-causal reaction semantics.
+- CSV export remains disabled pending source usage permission. Missing original URLs are not invented.
+- Native dashboard and QA run concurrently with the explicitly allowed backend implementation-agent fallback because a newly created analytics_api custom profile is not exposed in the current selector.
+- No source extraction, unnecessary Gold rebuild, scheduling, AI/ML, data deletion, new application service beyond the five approved, commit or push.
+
+## Phase 14 automatic ETL — 2026-12-16
+
+The Product Owner approved API/dashboard and authorized automatic extraction/transformation, read-only monitoring, isolated tests and one controlled real startup extraction. This supersedes historical scheduling deferrals above. Exactly five services remain; APScheduler 3.11.3 runs inside extractor and transformer. Compose defaults to scheduled mode while explicit one-shot CLI commands remain compatible.
+
+Use a dedicated named monitoring volume with bounded atomic per-service files, read-only in API and absent from dashboard. No MongoDB schema, index, collection or permission changes are needed. Extractor remains independent from MongoDB. Existing Bronze and writer locks, snapshot identities, manual-review gates and conditional Gold publication remain authoritative. No-work transformer polls create no database audit records or new generations. Status heartbeat, successful check and provider freshness are distinct.
+
+Use configured Europe/Madrid cron, bounded coalescing and startup checks rather than replaying missed historical runs. Gold follows useful Silver work or pending publication work; it has no independent schedule. Retain all historical raw files, business records and generations. No destructive retention, commits, pushes or branches are authorized.
+
+## MVP 1.0 local baseline closure
+
+The Product Owner accepted all five services and Phase 14 scheduling. Authorize one new local commit containing all reviewed MVP implementation, contracts, lockfiles, tests, synthetic fixtures and documentation. Preserve existing history and runtime data; do not amend, tag, branch, push, stop the application or introduce features. Historical phase restrictions above describe their original review checkpoints. The final closure validation is recorded in project-status.md.

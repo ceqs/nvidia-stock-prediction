@@ -199,8 +199,30 @@ def test_bronze_is_read_only_inside_transformer(silver):
 
 
 def test_actual_bronze_full_profile_and_idempotency_in_isolated_database(silver):
-    root=ROOT/'data/bronze'
-    assert root.is_dir(),'Real acceptance requires existing local Bronze snapshots'
+    original=ROOT/'data/bronze'
+    assert original.is_dir(),'Real acceptance requires existing local Bronze snapshots'
+    # Capture finalized immutable inputs before testing: the running scheduler may
+    # legitimately append manifests while this isolated acceptance test executes.
+    root=silver.root/'real-acceptance'
+    (root/'_manifests').mkdir(parents=True)
+    manifests=[]
+    for path in sorted((original/'_manifests').glob('*.json')):
+        raw=path.read_bytes()
+        manifest=json.loads(raw)
+        manifests.append(manifest)
+        (root/'_manifests'/path.name).write_bytes(raw)
+        for result in manifest['source_results']:
+            if result['status'] in ('COMPLETED','UNCHANGED'):
+                for key in ('file_path','metadata_path'):
+                    relative=Path(result[key])
+                    assert not relative.is_absolute() and '..' not in relative.parts
+                    source=(original/relative).resolve()
+                    assert source.is_relative_to(original.resolve())
+                    destination=root/relative
+                    destination.parent.mkdir(parents=True,exist_ok=True)
+                    destination.write_bytes(source.read_bytes())
+    successful=sum(r['status'] in ('COMPLETED','UNCHANGED') for m in manifests for r in m['source_results'])
+    historical_failures=sum(r['status']=='FAILED' for m in manifests for r in m['source_results'])
     before=silver.contents()
     silver.cli('--dry-run',root=root)
     assert before==silver.contents()
@@ -208,9 +230,9 @@ def test_actual_bronze_full_profile_and_idempotency_in_isolated_database(silver)
     silver.js('''
 assert.eq(1758,target.silver_market_prices.countDocuments({}));assert.eq(1003,target.silver_sec_filings.countDocuments({}));assert.eq(20,target.silver_announcements.countDocuments({}));
 assert.eq(316,target.silver_sec_filings.countDocuments({report_date:null}));assert.eq(904,target.silver_sec_filings.countDocuments({is_xbrl_numeric:null}));assert.eq(29,target.silver_sec_filings.countDocuments({is_amendment:true}));assert.eq(1,target.silver_sec_filings.countDocuments({quality_flags:'INVALID_ITEM_CODES'}));assert.eq(8,target.silver_announcements.countDocuments({subtitle:null}));
-const run=target.etl_batches.findOne({kind:'execution'});assert.eq(7,run.execution_summary.discovered_manifests);assert.eq(11,run.execution_summary.successful_references);assert.eq(3,run.execution_summary.unique_snapshots);assert.eq(2,run.execution_summary.historical_failed_results);
+const run=target.etl_batches.findOne({kind:'execution'});assert.eq(EXPECTED_MANIFESTS,run.execution_summary.discovered_manifests);assert.eq(EXPECTED_REFERENCES,run.execution_summary.successful_references);assert.eq(3,run.execution_summary.unique_snapshots);assert.eq(EXPECTED_FAILURES,run.execution_summary.historical_failed_results);
 assert.eq(3,target.etl_processed_files.countDocuments({state:'COMPLETED'}));assert.eq(0,target.gold_daily_summary.countDocuments({}));assert.eq(0,target.gold_market_reactions.countDocuments({}));
-''')
+'''.replace('EXPECTED_MANIFESTS',str(len(manifests))).replace('EXPECTED_REFERENCES',str(successful)).replace('EXPECTED_FAILURES',str(historical_failures)))
     stored=silver.contents(BUSINESS)
     silver.cli(root=root)
     assert silver.contents(BUSINESS)==stored
